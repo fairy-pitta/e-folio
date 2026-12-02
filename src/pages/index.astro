@@ -23,10 +23,6 @@ const workSize = (i: number): TileSize => (i === 0 ? 'wide' : 'half');
 const projectSize = (i: number): TileSize => (i < 2 ? 'half' : 'third');
 
 const headlineCert = certification('AWS Certified Solutions Architect – Professional');
-// Both AWS Professional certifications, for the proof strip.
-const awsProfessional = cv.certifications.filter((cert) => /^AWS Certified .+ – Professional$/.test(cert.name));
-const awsNames = awsProfessional.map((cert) => cert.name.replace(/^AWS Certified /, '')).join(' and ');
-const awsYears = [...new Set(awsProfessional.map((cert) => cert.year))].join(', ');
 
 // A sketch of a two-note bird call, drawn as a spectrogram: time runs left to
 // right, pitch bottom to top, and each cell's strength is how close it sits to
@@ -75,34 +71,12 @@ for (let col = 0; col < COLS; col++) {
     </div>
   </section>
 
-  <!-- Three facts, each linked to where it is told in full. The wording comes
-       from content/work (finance-saas: team; tuition-ops: outcome) and
-       cv.certifications. -->
-  <section class="band proof" aria-labelledby="proof-title">
+  <!-- A pixel-art fairy pitta, hopping about. Decoration only. -->
+  <div class="band pitta-band" aria-hidden="true">
     <div class="band-inner">
-      <h2 class="sr-only" id="proof-title">In short</h2>
-      <div class="tiles reveal">
-        <a class="tile proof-tile tile-third" href="/work/finance-saas">
-          <p class="tile-kicker">Led</p>
-          <p class="proof-figure">9 engineers</p>
-          <p class="tile-text">A team of 9 engineers, on a finance SaaS and LLM agent I designed from scratch</p>
-          <span class="link-more">Learn more</span>
-        </a>
-        <a class="tile proof-tile tile-third" href="/work/tuition-ops">
-          <p class="tile-kicker">Delivered</p>
-          <p class="proof-figure">10% to near zero</p>
-          <p class="tile-text">Invoice errors cut from about 10% to near zero, at about 100 invoices a month</p>
-          <span class="link-more">Learn more</span>
-        </a>
-        <a class="tile proof-tile tile-third" href="/about#certifications">
-          <p class="tile-kicker">Certified</p>
-          <p class="proof-figure">{awsProfessional.length}× AWS Professional</p>
-          <p class="tile-text">AWS {awsNames}, {awsYears}</p>
-          <span class="link-more">Learn more</span>
-        </a>
-      </div>
+      <canvas class="pitta-stage"></canvas>
     </div>
-  </section>
+  </div>
 
   <section class="band band-alt" id="selected-work" aria-labelledby="selected-work-title">
     <div class="band-inner">
@@ -180,3 +154,9 @@ for (let col = 0; col < COLS; col++) {
     </div>
   </section>
 </Layout>
+
+<script>
+  import { setupPitta } from '../lib/pitta';
+
+  document.addEventListener('astro:page-load', setupPitta);
+</script>

@@ -106,7 +106,7 @@ describe('built site', () => {
     expect(hrefs(dom('about/index.html'), '.site-nav a[aria-current="page"]')).toEqual(['/about'])
   })
 
-  it('test_render_home_hero_shows_role_proof_and_contact_before_any_card', () => {
+  it('test_render_home_hero_shows_role_certification_and_contact_before_any_card', () => {
     const home = dom('index.html')
     const kicker = one(home, '.hero .hero-kicker')
     expect(kicker.text).toContain('Shuna Maekawa')
@@ -122,15 +122,12 @@ describe('built site', () => {
     const contact = one(home, '.hero .actions a.action-primary')
     expect(contact.getAttribute('href')).toBe('/contact')
     expect(hrefs(home, '.hero .actions a')).toEqual(['/contact', '#selected-work', 'https://www.linkedin.com/in/shunamaekawa'])
-    const proof = one(home, 'section.proof')
-    expect(proof.querySelectorAll('.tile-kicker').map((label) => label.text)).toEqual(['Led', 'Delivered', 'Certified'])
-    expect(hrefs(proof)).toEqual(['/work/finance-saas', '/work/tuition-ops', '/about#certifications'])
-    for (const tile of proof.querySelectorAll('a.tile')) expect(one(tile, '.link-more').text).toBe('Learn more')
-    expect(proof.text).toContain('team of 9 engineers')
-    expect(proof.text).toContain('about 10% to near zero')
-    expect(proof.text).toContain('Solutions Architect – Professional and Generative AI Developer – Professional, 2026')
+    const pitta = one(home, '.pitta-band')
+    expect(pitta.getAttribute('aria-hidden')).toBe('true')
+    expect(one(pitta, 'canvas.pitta-stage')).toBeTruthy()
+    expect(home.querySelectorAll('.proof, .proof-tile')).toHaveLength(0)
     const firstTile = one(home, '.tile-work')
-    expect(inOrder(home, kicker, title, sub, cert, role, availability, contact, proof, firstTile)).toBe(true)
+    expect(inOrder(home, kicker, title, sub, cert, role, availability, contact, pitta, firstTile)).toBe(true)
   })
 
   it('test_render_home_has_no_file_tree_and_no_text_scramble', () => {
@@ -168,7 +165,7 @@ describe('built site', () => {
       expect(one(tile, '.tile-status').text).toMatch(/^(Live|Open source|Archived)$/)
       expect(one(tile, '.link-more').text).toBe('Learn more')
     }
-    expect(home.querySelectorAll('a[href^="/about#"]').map((a) => a.getAttribute('href'))).toEqual(['/about#certifications', '/about#certifications'])
+    expect(home.querySelectorAll('a[href^="/about#"]').map((a) => a.getAttribute('href'))).toEqual(['/about#certifications'])
   })
 
   it('test_render_home_lists_earlier_projects_as_rows_not_cards', () => {

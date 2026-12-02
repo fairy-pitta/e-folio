@@ -26,14 +26,12 @@
 .hero-facts li + li::before { content: "·"; margin: 0 var(--space-3); color: var(--faint); }
 .pulse { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); animation: pulse 2.4s ease-out infinite; }
 
-/* Three facts as tiles: a label, a big figure, a line, and where to read more. */
-.proof-tile { min-height: 280px; }
-.proof-figure {
-  margin: var(--space-2) 0 0; font-size: var(--text-figure); font-weight: var(--weight-display);
-  line-height: var(--leading-display); letter-spacing: var(--tracking-display); text-wrap: balance;
+/* A pixel-art fairy pitta, hopping about. --px is the size of one of its pixels. */
+.pitta-band { padding-block: var(--space-7); }
+.pitta-stage {
+  --px: 5; display: block; width: 100%; height: 191px;
+  border-bottom: var(--rule); image-rendering: pixelated;
 }
-.proof-tile .tile-text { margin-top: var(--space-4); }
-.proof-tile .link-more { margin-top: auto; padding-top: var(--space-4); }
 
 /* The bird call, drawn small under the personal projects' heading. */
 .call { width: 260px; max-width: 100%; margin: var(--space-6) auto 0; }
@@ -61,6 +59,7 @@
 
 @media (max-width: 640px) {
   .hero { padding-top: var(--space-8); padding-bottom: var(--space-8); }
+  .pitta-stage { --px: 4; height: 153px; }
   .hero-facts { flex-direction: column; }
   .hero-facts li { justify-content: center; }
   .hero-facts li + li::before { display: none; }
