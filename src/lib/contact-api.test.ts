@@ -64,6 +64,7 @@ describe('parseContact', () => {
 describe('buildMessage', () => {
   it('test_build_message_uses_fairy_pitta_sender_and_visitor_reply_to', () => {
     const message = buildMessage(valid, TO)
+    expect(message.app).toBe('e-folio')
     expect(message.from).toBe('contact@fairy-pitta.net')
     expect(message.to).toBe(TO)
     expect(message.replyTo).toBe('ada@example.com')

@@ -12,4 +12,4 @@ compatibility_flags = ["nodejs_compat"]
 [[services]]
 binding = "MAIL"
 service = "mail-hub"
-props = { app = "e-folio" }
+# Pages ignores props here, so src/lib/contact-api.ts names the app in each message.

@@ -12,6 +12,8 @@ export interface MailHubMessage {
   text?: string
   html?: string
   replyTo?: string | string[]
+  // Pages ignores a binding's props, so the caller names itself for mail-hub's log.
+  app?: string
 }
 
 export interface MailHub {
@@ -64,6 +66,7 @@ export function escapeHtml(value: string): string {
 
 export function buildMessage(contact: ParsedContact, to: string): MailHubMessage {
   return {
+    app: "e-folio",
     from: CONTACT_FROM,
     to,
     replyTo: contact.email,
