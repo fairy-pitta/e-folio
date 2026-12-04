@@ -7,3 +7,9 @@ compatibility_date   = "2025-07-12"
 
 pages_build_output_dir = "dist"
 compatibility_flags = ["nodejs_compat"]
+
+# The contact form sends through mail-hub (fairy-pitta/mail-hub), which holds the Resend key.
+[[services]]
+binding = "MAIL"
+service = "mail-hub"
+props = { app = "e-folio" }
