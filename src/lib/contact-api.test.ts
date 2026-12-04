@@ -1,15 +1,15 @@
 import { describe, it, expect, vi } from 'vitest'
 import {
   CONTACT_FROM,
-  RESEND_ENDPOINT,
   FIELD_LIMITS,
   parseContact,
-  buildResendBody,
+  buildMessage,
   handleContactRequest,
+  type MailHub,
+  type MailHubMessage,
 } from './contact-api'
 
 const TO = 'owner@example.com'
-const ENV = { RESEND_API_KEY: 'test-key', CONTACT_TO: TO }
 
 const valid = { name: 'Ada', email: 'ada@example.com', message: 'Hello there' }
 
@@ -21,8 +21,13 @@ function postRequest(body: unknown): Request {
   })
 }
 
-function okFetch() {
-  return vi.fn(async () => new Response(JSON.stringify({ id: 'mail_1' }), { status: 200 }))
+// Stands in for the mail-hub binding; never sends mail.
+function fakeHub(fail?: Error) {
+  const send = vi.fn(async (_message: MailHubMessage) => {
+    if (fail) throw fail
+    return { id: 'mail_1' }
+  })
+  return { hub: { send } satisfies MailHub, send }
 }
 
 describe('parseContact', () => {
@@ -56,97 +61,79 @@ describe('parseContact', () => {
   })
 })
 
-describe('buildResendBody', () => {
-  it('test_build_resend_body_uses_verified_fairy_pitta_sender', () => {
-    const body = buildResendBody(valid, TO)
-    expect(body.from).toBe('contact@fairy-pitta.net')
-    expect(body.to).toBe(TO)
-    expect(body.reply_to).toBe('ada@example.com')
-    expect(body.subject).toContain('Ada')
+describe('buildMessage', () => {
+  it('test_build_message_uses_fairy_pitta_sender_and_visitor_reply_to', () => {
+    const message = buildMessage(valid, TO)
+    expect(message.app).toBe('e-folio')
+    expect(message.from).toBe('contact@fairy-pitta.net')
+    expect(message.to).toBe(TO)
+    expect(message.replyTo).toBe('ada@example.com')
+    expect(message.subject).toContain('Ada')
+    expect(message.text).toContain('Hello there')
   })
 
-  it('test_build_resend_body_with_html_in_message_returns_escaped_markup', () => {
-    const body = buildResendBody({ ...valid, message: '<script>alert(1)</script>' }, TO)
-    expect(body.html).not.toContain('<script>')
-    expect(body.html).toContain('&lt;script&gt;')
+  it('test_build_message_with_html_in_message_returns_escaped_markup', () => {
+    const message = buildMessage({ ...valid, message: '<script>alert(1)</script>' }, TO)
+    expect(message.html).not.toContain('<script>')
+    expect(message.html).toContain('&lt;script&gt;')
   })
 
-  it('test_build_resend_body_with_newlines_returns_line_breaks', () => {
-    expect(buildResendBody({ ...valid, message: 'a\nb' }, TO).html).toContain('a<br/>b')
+  it('test_build_message_with_newlines_returns_line_breaks', () => {
+    expect(buildMessage({ ...valid, message: 'a\nb' }, TO).html).toContain('a<br/>b')
   })
 })
 
 describe('handleContactRequest', () => {
-  it('test_handle_contact_request_with_valid_payload_returns_success_true', async () => {
-    const fetchImpl = okFetch()
-    const response = await handleContactRequest(postRequest(valid), ENV, fetchImpl)
+  it('test_handle_contact_request_with_valid_payload_sends_through_mail_hub', async () => {
+    const { hub, send } = fakeHub()
+    const response = await handleContactRequest(postRequest(valid), { MAIL: hub, CONTACT_TO: TO })
 
     expect(response.status).toBe(200)
     await expect(response.json()).resolves.toEqual({ success: true })
-
-    expect(fetchImpl).toHaveBeenCalledTimes(1)
-    const [url, init] = fetchImpl.mock.calls[0] as unknown as [string, RequestInit]
-    expect(url).toBe(RESEND_ENDPOINT)
-    expect(init.method).toBe('POST')
-    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer test-key')
-    const sent = JSON.parse(String(init.body))
-    expect(sent.from).toBe(CONTACT_FROM)
-    expect(sent.to).toBe(TO)
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send.mock.calls[0]?.[0]).toMatchObject({ from: CONTACT_FROM, to: TO, replyTo: 'ada@example.com' })
   })
 
-  it('test_handle_contact_request_with_invalid_payload_returns_400_without_calling_resend', async () => {
-    const fetchImpl = okFetch()
-    const response = await handleContactRequest(postRequest({ name: '', email: 'x', message: '' }), ENV, fetchImpl)
+  it('test_handle_contact_request_with_invalid_payload_returns_400_without_sending', async () => {
+    const { hub, send } = fakeHub()
+    const response = await handleContactRequest(postRequest({ name: '', email: 'x', message: '' }), { MAIL: hub, CONTACT_TO: TO })
 
     expect(response.status).toBe(400)
-    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
   })
 
   it('test_handle_contact_request_with_malformed_json_returns_400', async () => {
-    const fetchImpl = okFetch()
-    const response = await handleContactRequest(postRequest('{not json'), ENV, fetchImpl)
+    const { hub, send } = fakeHub()
+    const response = await handleContactRequest(postRequest('{not json'), { MAIL: hub, CONTACT_TO: TO })
 
     expect(response.status).toBe(400)
-    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
   })
 
-  it('test_handle_contact_request_without_api_key_returns_500', async () => {
-    const fetchImpl = okFetch()
-    const response = await handleContactRequest(postRequest(valid), {}, fetchImpl)
+  it('test_handle_contact_request_without_mail_binding_returns_500', async () => {
+    const response = await handleContactRequest(postRequest(valid), { CONTACT_TO: TO })
 
     expect(response.status).toBe(500)
-    expect(fetchImpl).not.toHaveBeenCalled()
+    await expect(response.json()).resolves.toMatchObject({ error: 'not-configured' })
   })
 
   it('test_handle_contact_request_without_recipient_returns_500', async () => {
-    const fetchImpl = okFetch()
-    const response = await handleContactRequest(postRequest(valid), { RESEND_API_KEY: 'test-key' }, fetchImpl)
+    const { hub, send } = fakeHub()
+    const response = await handleContactRequest(postRequest(valid), { MAIL: hub })
 
     expect(response.status).toBe(500)
-    expect(fetchImpl).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
   })
 
-  it('test_handle_contact_request_when_resend_rejects_returns_502', async () => {
-    const fetchImpl = vi.fn(async () => new Response('{"message":"domain not verified"}', { status: 403 }))
-    const response = await handleContactRequest(postRequest(valid), ENV, fetchImpl)
+  it('test_handle_contact_request_when_mail_hub_refuses_returns_502_without_details', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const refusal = Object.assign(new Error('owner@example.com sent 50 messages in the last hour'), { mailHub: true, code: 'rate_limited' })
+    const { hub } = fakeHub(refusal)
+    const response = await handleContactRequest(postRequest(valid), { MAIL: hub, CONTACT_TO: TO })
 
     expect(response.status).toBe(502)
-    await expect(response.json()).resolves.toMatchObject({ success: false })
-  })
-
-  it('test_handle_contact_request_when_resend_unreachable_returns_502', async () => {
-    const fetchImpl = vi.fn(async () => {
-      throw new Error('getaddrinfo ENOTFOUND')
-    })
-    const response = await handleContactRequest(postRequest(valid), ENV, fetchImpl)
-
-    expect(response.status).toBe(502)
-  })
-
-  it('test_handle_contact_request_never_echoes_api_key_in_response', async () => {
-    const fetchImpl = vi.fn(async () => new Response('nope', { status: 403 }))
-    const response = await handleContactRequest(postRequest(valid), { ...ENV, RESEND_API_KEY: 'super-secret' }, fetchImpl)
-
-    expect(await response.text()).not.toContain('super-secret')
+    const text = await response.text()
+    expect(JSON.parse(text)).toMatchObject({ success: false, error: 'upstream-rejected' })
+    expect(text).not.toContain('owner@example.com')
   })
 })
